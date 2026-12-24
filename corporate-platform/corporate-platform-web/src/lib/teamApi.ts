@@ -1,0 +1,106 @@
+/**
+ * Team Management API client.
+ * All requests include the JWT from localStorage (key: "access_token").
+ */
+
+import { authorizedFetch } from '@/lib/api/authorizedFetch';
+import { apiUrl } from '@/lib/api/api-url';
+import type {
+  TeamMember,
+  TeamRole,
+  Invitation,
+  CreateMemberPayload,
+  UpdateMemberPayload,
+  CreateRolePayload,
+  UpdateRolePayload,
+  InviteMemberPayload,
+} from '@/types/team'
+
+const TEAM_BASE = apiUrl('/team')
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await authorizedFetch(url, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
+  })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(body?.message ?? `Request failed: ${res.status}`)
+  }
+  return res.json() as Promise<T>
+}
+
+// ── Members ──────────────────────────────────────────────────────────────────
+
+export const teamApi = {
+  // Members
+  listMembers: () => request<TeamMember[]>(`${TEAM_BASE}/members`),
+
+  getMember: (id: string) => request<TeamMember>(`${TEAM_BASE}/members/${id}`),
+
+  createMember: (payload: CreateMemberPayload) =>
+    request<TeamMember>(`${TEAM_BASE}/members`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateMember: (id: string, payload: UpdateMemberPayload) =>
+    request<TeamMember>(`${TEAM_BASE}/members/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deactivateMember: (id: string) =>
+    request<TeamMember>(`${TEAM_BASE}/members/${id}`, { method: 'DELETE' }),
+
+  reactivateMember: (id: string) =>
+    request<TeamMember>(`${TEAM_BASE}/members/${id}/reactivate`, {
+      method: 'POST',
+    }),
+
+  assignRole: (memberId: string, roleId: string) =>
+    request<TeamMember>(`${TEAM_BASE}/members/${memberId}/role`, {
+      method: 'POST',
+      body: JSON.stringify({ roleId }),
+    }),
+
+  // Roles
+  listRoles: () => request<TeamRole[]>(`${TEAM_BASE}/roles`),
+
+  createRole: (payload: CreateRolePayload) =>
+    request<TeamRole>(`${TEAM_BASE}/roles`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateRole: (id: string, payload: UpdateRolePayload) =>
+    request<TeamRole>(`${TEAM_BASE}/roles/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteRole: (id: string) =>
+    request<void>(`${TEAM_BASE}/roles/${id}`, { method: 'DELETE' }),
+
+  // Permissions
+  listPermissions: () => request<string[]>(`${TEAM_BASE}/permissions`),
+
+  myPermissions: () => request<string[]>(`${TEAM_BASE}/permissions/my`),
+
+  // Invitations
+  inviteMember: (payload: InviteMemberPayload) =>
+    request<Invitation>(`${TEAM_BASE}/invitations`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listInvitations: () => request<Invitation[]>(`${TEAM_BASE}/invitations`),
+
+  resendInvitation: (id: string) =>
+    request<Invitation>(`${TEAM_BASE}/invitations/${id}/resend`, {
+      method: 'POST',
+    }),
+
+  cancelInvitation: (id: string) =>
+    request<void>(`${TEAM_BASE}/invitations/${id}`, { method: 'DELETE' }),
+}
